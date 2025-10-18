@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SmartDash SKCM v3.5 — Sheets + Login</title>
+<!-- Libs -->
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{
+--bg:#f6f8fb; --card:#fff; --text:#0f172a; --muted:#64748b;
+--brand:#2563eb; --accent:#38bdf8; --ok:#16a34a; --warn:#f59e0b; --bad:#ef4444;
+--ring:rgba(37,99,235,.15); --shadow:0 1px 0 rgba(0,0,0,.04); --bg-img:none;
+}
+:root.theme-dark{--bg:#0b1220;--card:#0f172a;--text:#e5e7eb;--muted:#a1a1aa;--brand:#60a5fa;--accent:#22d3ee;--ok:#22c55e;--warn:#fbbf24;--bad:#f87171;--ring:rgba(96,165,250,.2)}
+:root.theme-grey{--brand:#6b7280;--accent:#94a3b8}
+:root.theme-orange{--brand:#f97316;--accent:#fdba74}
+:root.theme-lime{--brand:#65a30d;--accent:#a3e635}
+:root.theme-sea{--brand:#0284c7;--accent:#22d3ee}
+:root.theme-bumble{--brand:#ca8a04;--accent:#fde047}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);background-image:var(--bg-img);background-size:cover;background-attachment:fixed;color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial}
+.container{max-width:1220px;margin:0 auto;padding:16px}
+.header{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.brand{font-weight:800;font-size:20px;display:flex;gap:8px;align-items:center}
+.badge{padding:4px 10px;border-radius:999px;background:var(--ring);color:var(--brand);font-weight:700;font-size:12px}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input[type=file]{display:none}
+.btn, select, input[type=url], input[type=text], input[type=password]{
+padding:10px 12px;border-radius:12px;border:1px solid #e5e7eb;background:var(--card);color:var(--text);box-shadow:var(--shadow)
+}
+.btn{cursor:pointer}
+.btn.primary{background:var(--brand);color:#fff;border-color:transparent}
+.btn.ghost{background:transparent;color:var(--brand);border-color:var(--brand)}
+.select{min-width:160px}
+.small{font-size:12px;color:var(--muted)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.tab{padding:10px 14px;border-radius:12px;background:var(--card);border:1px solid #e5e7eb;cursor:pointer}
+.tab.active{background:var(--brand);color:#fff;border-color:transparent}
+.grid{display:grid;gap:12px}
+@media(min-width:720px){.cols-2{grid-template-columns:1fr 1fr}}
+@media(min-width:1000px){.cols-3{grid-template-columns:1fr 1fr 1fr}.cols-4{grid-template-columns:1fr 1fr 1fr 1fr}}
+.card{background:var(--card);border:1px solid #e5e7eb;border-radius:14px;padding:12px;box-shadow:var(--shadow)}
+.card h3{margin:0 0 8px 0;font-size:15px}
+.kpi{display:flex;align-items:flex-end;gap:12px}.kpi .big{font-size:28px;font-weight:800}
+.table{width:100%;border-collapse:collapse;font-size:14px}
+.table th,.table td{padding:8px 10px;border-bottom:1px solid #e5e7eb;text-align:left}
+.table thead th{font-size:12px;color:var(--muted)}
+.table tbody tr:hover{background:rgba(100,116,139,.08)}
+.view{display:none}.view.active{display:block}
+.canvas-wrap{min-height:220px;display:flex;align-items:center}
+.hr{height:1px;background:#e5e7eb;margin:10px 0}
+.pill{padding:4px 8px;border-radius:999px;border:1px solid #e5e7eb;font-size:12px}
+.ok{color:var(--ok);border-color:rgba(22,163,74,.25);background:rgba(22,163,74,.08)}
+.warn{color:var(--warn);border-color:rgba(245,158,11,.25);background:rgba(245,158,11,.08)}
+.bad{color:var(--bad);border-color:rgba(239,68,68,.25);background:rgba(239,68,68,.08)}
+.footer{margin:20px 0;text-align:center;color:var(--muted);font-size:12px}
+
+/* Login modal */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center}
+.modal>.box{background:var(--card);color:var(--text);border:1px solid #e5e7eb;border-radius:14px;padding:16px;max-width:420px;width:92%}
+.modal .row{display:flex;gap:8px;margin:8px 0}
+.hide{display:none}
+
+/* Print */
+@media print{ .no-print{display:none!important} }
+</style>
+</head>
+<body>
+<div class="container">
+
+<!-- LOGIN -->
+<div id="loginModal" class="modal">
+<div class="box">
+<h3>🔐 Log masuk</h3>
+<div class="row">
+<select id="roleSel" class="select" style="width:100%">
+<option value="penjaga">Penjaga</option>
+<option value="guru">Guru</option>
+<option value="admin">Admin</option>
+</select>
+</div>
+<div class="row"><input id="pinInput" type="password" placeholder="PIN" style="width:100%"></div>
+<div class="row">
+<button id="btnLogin" class="btn primary" style="width:100%">Masuk</button>
+</div>
+<div class="small">Demo PIN: <code>penjaga123</code> • <code>guru123</code> • <code>admin123</code> (ubah di kod)</div>
+</div>
+</div>
+
+<div class="header">
+<div class="brand">📊 SmartDash SKCM <span class="badge">v3.5</span></div>
+<div class="controls no-print">
+<label for="fileCsv" class="btn">📥 Import CSV Murid</label><input id="fileCsv" type="file" accept=".csv">
+<button id="btnExport" class="btn ghost">⬇️ Eksport Ringkasan Kelas</button>
+<button id="btnPrint" class="btn primary">🖨️ Cetak / PDF</button>
+<select id="themeSel" class="select">
+<option value="light">Cerah</option><option value="dark">Gelap</option>
+<option value="grey">Grey</option><option value="orange">Orange</option>
+<option value="lime">Lime</option><option value="sea">Sea Blue</option><option value="bumble">Bumblebee</option>
+</select>
+<select id="bgSel" class="select">
+<option value="none">Latar: Plain</option>
+<option value="grad1">Gradient Lembut</option>
+<option value="grad2">Gradient Laut</option>
+<option value="pattern1">Corak Titik</option>
+<option value="pattern2">Corak Grid</option>
+</select>
+</div>
+</div>
+
+<!-- Sumber Data (Opsyen Google Sheets) -->
+<div class="card no-print">
+<h3>🔗 Sumber Google Sheets (opsyen) — letak URL CSV</h3>
+<div class="grid cols-2">
+<input id="urlMurid" type="url" placeholder="URL CSV Murid (utama)">
+<input id="urlAkd" type="url" placeholder="URL CSV Akademik (gabung ikut id)">
+<input id="urlFee" type="url" placeholder="URL CSV Kewangan/Yuran (gabung ikut id)">
+<input id="urlSSDM" type="url" placeholder="URL CSV SSDM/Sahsiah (gabung ikut id)">
+</div>
+<div style="margin-top:8px;display:flex;gap:8px">
+<button id="btnFetch" class="btn">⬇️ Ambil dari Sheets</button>
+<button id="btnSaveUrl" class="btn ghost">💾 Simpan URL</button>
+<span class="small">Sheet perlu dipublish sebagai CSV (<em>Publish to the web → CSV</em>).</span>
+</div>
+</div>
+
+<!-- Penapis Global -->
+<div class="filters">
+<select id="filterYear" class="select"><option value="">— Semua Tahun —</option></select>
+<select id="filterClass" class="select"><option value="">— Semua Kelas —</option></select>
+<span class="small">Penapis ini mempengaruhi semua tab.</span>
+</div>
+
+<!-- Tabs -->
+<div id="tabs" class="tabs">
+<div class="tab active" data-view="dash">Dashboard</div>
+<div class="tab" data-view="admin">Pentadbiran</div>
+<div class="tab" data-view="akd">Akademik</div>
+<div class="tab" data-view="hem">HEM</div>
+<div class="tab" data-view="koko">Kokurikulum</div>
+<div class="tab" data-view="arkib">Arkib</div>
+<div class="tab" data-view="penjaga">Penjaga</div>
+</div>
+
+<!-- DASHBOARD -->
+<section id="view-dash" class="view active">
+<div class="grid cols-3">
+<div class="card"><h3>Jumlah Murid</h3><div class="kpi"><div class="big" id="kpiTotal">0</div><div id="kpiKelas" class="small">0 kelas</div></div></div>
+<div class="card"><h3>Lelaki / Perempuan</h3><div class="kpi"><div class="big" id="kpiLP">0 / 0</div><div id="kpiLPpct" class="small">—</div></div></div>
+<div class="card"><h3>Penapis Aktif</h3><div class="kpi"><div class="big" id="kpiNow">Dashboard</div><div class="small">Semua tab ikut penapis</div></div></div>
+</div>
+<div class="grid cols-2" style="margin-top:12px">
+<div class="card">
+<h3>Ringkasan per Kelas</h3>
+<div class="canvas-wrap"><canvas id="chartKelas"></canvas></div>
+<div class="hr"></div>
+<table class="table" id="tblKelas"><thead><tr><th>#</th><th>Kelas</th><th>L</th><th>P</th><th>Jumlah</th></tr></thead><tbody></tbody></table>
+</div>
+<div class="card">
+<h3>Ringkasan per Tahun</h3>
+<div class="canvas-wrap"><canvas id="chartTahun"></canvas></div>
+<div class="hr"></div>
+<table class="table" id="tblTahun"><thead><tr><th>#</th><th>Tahun</th><th>L</th><th>P</th><th>Jumlah</th></tr></thead><tbody></tbody></table>
+</div>
+</div>
+</section>
+
+<!-- PENTADBIRAN -->
+<section id="view-admin" class="view">
+<div class="grid cols-3">
+<div class="card"><h3>Purata Kehadiran</h3><div class="kpi"><div class="big" id="admAvgAtt">—%</div><div class="small">Kolum “kehadir*”</div></div></div>
+<div class="card"><h3>Penerima Bantuan</h3><div class="kpi"><div class="big" id="admAid">0</div><div class="small">RMT / KWAMP / Biasiswa</div></div></div>
+<div class="card"><h3>Amaran Yuran</h3><div class="kpi"><div class="big" id="admFeeWarn">0</div><div class="small">Kolum “yuran*|status*”</div></div></div>
+</div>
+<div class="card" style="margin-top:12px">
+<h3>Senarai Murid (ikut penapis)</h3>
+<table class="table" id="tblAdmin"><thead><tr><th>#</th><th>Nama</th><th>Kelas</th><th>Tahun</th><th>Jantina</th><th>Kehadiran</th><th>Bantuan/Yuran</th></tr></thead><tbody></tbody></table>
+</div>
+</section>
+
+<!-- AKADEMIK -->
+<section id="view-akd" class="view">
+<div class="grid cols-3">
+<div class="card"><h3>% Lulus (≥D/≥50)</h3><div class="kpi"><div id="akdPass" class="big">—%</div><div class="small">Auto kira</div></div></div>
+<div class="card"><h3>% Cemerlang (A/≥90)</h3><div class="kpi"><div id="akdExcel" class="big">—%</div><div class="small">Auto kira</div></div></div>
+<div class="card"><h3>Subjek Terbaik</h3><div class="kpi"><div id="akdBest" class="big">—</div><div class="small">Berdasar markah/gred</div></div></div>
+</div>
+<div class="grid cols-2" style="margin-top:12px">
+<div class="card">
+<h3>Agihan Keputusan</h3>
+<div class="canvas-wrap"><canvas id="chartAkd"></canvas></div>
+<div id="akdHint" class="small">Tiada kolum akademik dikesan (guna `gred_*`/`markah_*`).</div>
+</div>
+<div class="card">
+<h3>Kolum Akademik Dikesan</h3>
+<table class="table" id="tblAkd"><thead><tr><th>#</th><th>Kolum</th><th>Contoh</th></tr></thead><tbody></tbody></table>
+</div>
+</div>
+</section>
+
+<!-- HEM -->
+<section id="view-hem" class="view">
+<div class="grid cols-4">
+<div class="card"><h3>Purata Kehadiran</h3><div class="kpi"><div id="hemAvg" class="big">—%</div></div></div>
+<div class="card"><h3>Jumlah Keluarga</h3><div class="kpi"><div id="hemFam" class="big">0</div><div class="small">Kolum `keluarga*`</div></div></div>
+<div class="card"><h3>RMT/KWAMP/Biasiswa</h3><div class="kpi"><div id="hemAid" class="big">0</div></div></div>
+<div class="card"><h3>SSDM (Kes)</h3><div class="kpi"><div id="hemSSDM" class="big">0</div><div class="small">Kolum `ssdm*|disiplin*`</div></div></div>
+</div>
+<div class="grid cols-2" style="margin-top:12px">
+<div class="card">
+<h3>Graf Kehadiran</h3>
+<div class="canvas-wrap"><canvas id="chartHem"></canvas></div>
+</div>
+<div class="card">
+<h3>Senarai (HEM)</h3>
+<table class="table" id="tblHem"><thead><tr><th>#</th><th>Nama</th><th>Kelas</th><th>Kehadiran</th><th>Bantuan</th></tr></thead><tbody></tbody></table>
+</div>
+</div>
+</section>
+
+<!-- KOKO -->
+<section id="view-koko" class="view">
+<div class="grid cols-3">
+<div class="card"><h3>Unit (Beruniform)</h3><div class="kpi"><div id="koUni" class="big">0</div></div></div>
+<div class="card"><h3>Unit (Sukan)</h3><div class="kpi"><div id="koSukan" class="big">0</div></div></div>
+<div class="card"><h3>Unit (Kelab)</h3><div class="kpi"><div id="koKelab" class="big">0</div></div></div>
+</div>
+<div class="grid cols-2" style="margin-top:12px">
+<div class="card">
+<h3>Populariti Keahlian</h3>
+<div class="canvas-wrap"><canvas id="chartKoko"></canvas></div>
+<div id="kokoHint" class="small">Tiada kolum koko dikesan.</div>
+</div>
+<div class="card">
+<h3>Carian Murid (Koko)</h3>
+<input id="searchKoko" class="btn" placeholder="Taip nama..." style="width:100%;margin-bottom:8px">
+<table class="table" id="tblKoko"><thead><tr><th>#</th><th>Nama</th><th>Kelas</th><th>Beruniform</th><th>Sukan</th><th>Kelab</th></tr></thead><tbody></tbody></table>
+</div>
+</div>
+</section>
+
+<!-- ARKIB -->
+<section id="view-arkib" class="view">
+<div class="card">
+<h3>Arkib 5 Tahun</h3>
+<table class="table" id="tblArkib"><thead><tr><th>#</th><th>Nama</th><th>Kelas</th><th>Tahun</th><th>Catatan</th></tr></thead><tbody></tbody></table>
+</div>
+</section>
+
+<!-- PENJAGA -->
+<section id="view-penjaga" class="view">
+<div class="card">
+<h3>Carian Murid</h3>
+<input id="findStudent" class="btn" placeholder="Taip nama murid..." style="width:100%;margin-bottom:8px">
+<div id="penjagaCard" class="grid cols-2"></div>
+<div style="margin-top:8px;display:flex;gap:8px">
+<button id="btnPrintChild" class="btn primary no-print">🖨️ Cetak Slip Individu</button>
+</div>
+</div>
+</section>
+
+<div class="footer no-print">© SmartDash SKCM • Semua tetapan disimpan di peranti.</div>
+</div>
+
+<script>
+/*** ====== PIN & PERANAN ====== ***/
+const PINS={ // ===== EDIT PIN DI SINI =====
+admin:'admin123', guru:'guru123', penjaga:'penjaga123'
+};
+let ROLE='penjaga';
+const loginModal=document.getElementById('loginModal');
+document.getElementById('btnLogin').onclick=()=>{
+const role=document.getElementById('roleSel').value;
+const pin=document.getElementById('pinInput').value.trim();
+if(pin===PINS[role]){
+ROLE=role; loginModal.classList.add('hide');
+localStorage.setItem('skcm_role',ROLE);
+applyRole();
+}else alert('PIN salah');
+};
+(function restoreRole(){
+const r=localStorage.getItem('skcm_role'); if(r){ ROLE=r; loginModal.classList.add('hide'); applyRole(); }
+})();
+function applyRole(){
+// Sembunyi tab mengikut peranan
+const map={ admin:['dash','admin','akd','hem','koko','arkib','penjaga'],
+guru:['dash','akd','hem','koko','penjaga'],
+penjaga:['penjaga'] };
+const allow=new Set(map[ROLE]);
+document.querySelectorAll('.tab').forEach(t=>{ t.style.display=allow.has(t.dataset.view)?'':'none'; });
+// auto pilih tab pertama yang ada
+const first=[...document.querySelectorAll('.tab')].find(t=>t.style.display!=='none');
+if(first){ first.click(); }
+}
+
+/*** ====== STATE ====== ***/
+let RAW=[]; // data gabungan
+let VIEW=[]; // data tapis
+let META={};
+let charts={};
+const QS=s=>document.querySelector(s), QSA=s=>[...document.querySelectorAll(s)];
+
+/*** ====== THEME ====== ***/
+function applyTheme(v){ document.documentElement.className=''; if(v!=='light') document.documentElement.classList.add('theme-'+v); localStorage.setItem('skcm_theme',v); }
+function applyBg(v){
+let img='none';
+if(v==='grad1') img='radial-gradient(1200px 500px at 20% -10%, #eef3ff, #f6f8fb 40%, #f0fbff)';
+if(v==='grad2') img='linear-gradient(135deg,#e0f2fe,#f8fafc 40%, #dbeafe)';
+if(v==='pattern1'){ img='radial-gradient(#e5e7eb 1px, transparent 1px), radial-gradient(#e5e7eb 1px, transparent 1px)'; document.documentElement.style.backgroundSize='10px 10px, 10px 10px'; document.documentElement.style.backgroundPosition='0 0,5px 5px'; }
+else if(v==='pattern2'){ img='linear-gradient(#e5e7eb 1px, transparent 1px), linear-gradient(90deg,#e5e7eb 1px, transparent 1px)'; document.documentElement.style.backgroundSize='28px 28px'; }
+else { document.documentElement.style.backgroundSize=''; document.documentElement.style.backgroundPosition=''; }
+document.documentElement.style.setProperty('--bg-img', img);
+localStorage.setItem('skcm_bg', v);
+}
+(function initTheme(){
+const th=localStorage.getItem('skcm_theme')||'light';
+const bg=localStorage.getItem('skcm_bg')||'none';
+QS('#themeSel').value=th; applyTheme(th);
+QS('#bgSel').value=bg; applyBg(bg);
+QS('#themeSel').addEventListener('change',e=>applyTheme(e.target.value));
+QS('#bgSel').addEventListener('change',e=>applyBg(e.target.value));
+})();
+
+/*** ====== TABS ====== ***/
+QSA('.tab').forEach(t=>t.addEventListener('click',()=>{
+QSA('.tab').forEach(x=>x.classList.remove('active')); t.classList.add('active');
+QSA('.view').forEach(v=>v.classList.remove('active')); QS('#view-'+t.dataset.view).classList.add('active');
+QS('#kpiNow').textContent=t.textContent; localStorage.setItem('skcm_tab',t.dataset.view);
+}));
+(function restoreTab(){ const v=localStorage.getItem('skcm_tab'); if(!v) return; const tab=QS('.tab[data-view="'+v+'"]'); if(tab && tab.style.display!=='none') tab.click(); })();
+
+/*** ====== FILTERS ====== ***/
+function refreshFilters(){
+const years=[...new Set(RAW.map(r=>r.tahun).filter(Boolean))].sort((a,b)=>(a+'').localeCompare(b+''));
+const classes=[...new Set(RAW.map(r=>r.kelas).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ms'));
+QS('#filterYear').innerHTML='<option value="">— Semua Tahun —</option>'+years.map(y=>`<option>${y}</option>`).join('');
+QS('#filterClass').innerHTML='<option value="">— Semua Kelas —</option>'+classes.map(c=>`<option>${c}</option>`).join('');
+QS('#filterYear').value=localStorage.getItem('skcm_f_year')||'';
+QS('#filterClass').value=localStorage.getItem('skcm_f_class')||'';
+}
+function applyFilters(){
+const y=QS('#filterYear').value.trim(), c=QS('#filterClass').value.trim();
+localStorage.setItem('skcm_f_year',y); localStorage.setItem('skcm_f_class',c);
+VIEW = RAW.filter(r=> (!y || (r.tahun??'')==y) && (!c || (r.kelas??'')==c) );
+}
+
+/*** ====== CSV LOCAL IMPORT ====== ***/
+QS('#fileCsv').addEventListener('change',e=>{
+const f=e.target.files[0]; if(!f) return;
+Papa.parse(f,{header:true,skipEmptyLines:true,complete:res=>{
+const base = normalise(res.data);
+RAW = base; detectMeta(); refreshFilters(); applyFilters(); renderAll();
+alert(`Import siap: ${RAW.length} rekod.`);
+}});
+});
+
+/*** ====== GOOGLE SHEETS (CSV URL) ====== ***/
+['urlMurid','urlAkd','urlFee','urlSSDM'].forEach(id=>{
+const v=localStorage.getItem('skcm_'+id) || '';
+document.getElementById(id).value=v;
+});
+QS('#btnSaveUrl').onclick=()=>{
+['urlMurid','urlAkd','urlFee','urlSSDM'].forEach(id=>{
+localStorage.setItem('skcm_'+id, document.getElementById(id).value.trim());
+});
+alert('URL disimpan pada peranti.');
+};
+QS('#btnFetch').onclick=async()=>{
+const uM=QS('#urlMurid').value.trim(); if(!uM) return alert('Isi URL CSV Murid.');
+const uA=QS('#urlAkd').value.trim(), uF=QS('#urlFee').value.trim(), uS=QS('#urlSSDM').value.trim();
+const base = await fetchCsv(uM);
+let data = normalise(base);
+if(uA){ data = joinOnId(data, normalise(await fetchCsv(uA))); }
+if(uF){ data = joinOnId(data, normalise(await fetchCsv(uF))); }
+if(uS){ data = joinOnId(data, normalise(await fetchCsv(uS))); }
+RAW = data; detectMeta(); refreshFilters(); applyFilters(); renderAll();
+alert(`Selesai tarik Sheets. Total: ${RAW.length}`);
+};
+async function fetchCsv(url){
+const r=await fetch(url); const t=await r.text(); return Papa.parse(t,{header:true,skipEmptyLines:true}).data;
+}
+
+/*** ====== NORMALISASI & JOIN ====== ***/
+function normalise(rows){
+return rows.map(row=>{
+const obj={...row};
+obj.id = row.id ?? row.ID ?? row.nokp ?? row.noic ?? row.NoKP ?? '';
+obj.nama = row.nama ?? row.Nama ?? row.NAMA ?? '';
+obj.jantina = ((row.jantina ?? row.Jantina ?? row.sex ?? '')+'').trim().toUpperCase().startsWith('L')?'L':'P';
+obj.kelas = row.kelas ?? row.Kelas ?? row.class ?? '';
+obj.tahun = row.tahun ?? row.Tahun ?? row.grade ?? row.kohort ?? '';
+return obj;
+}).filter(r=>r.nama && r.id);
+}
+function joinOnId(base, extra){
+const map=new Map(extra.map(x=>[String(x.id),x]));
+return base.map(b=>{
+const e=map.get(String(b.id)); return e? {...b, ...e}: b;
+});
+}
+
+/*** ====== META DETECTION ====== ***/
+function detectMeta(){
+const keys=new Set(); RAW.forEach(r=>Object.keys(r).forEach(k=>keys.add(k)));
+const arr=[...keys];
+const has=(re)=>arr.filter(k=>re.test(k));
+META.akd = has(/^(markah_|gred_)/i);
+META.att = has(/kehadir/i);
+META.aid = has(/rmt|kwamp|biasiswa/i);
+META.fee = has(/yuran|bayar|status|beli|amaun/i);
+META.beruniform = has(/beruniform|uniform/i);
+META.sukan = has(/sukan|permainan/i);
+META.kelab = has(/kelab|persatuan|club/i);
+META.family = has(/keluarga/i);
+META.ssdm = has(/ssdm|disiplin|sahsiah/i);
+META.yearCol = arr.includes('tahun_data') ? 'tahun_data' : (arr.includes('tahun')?'tahun':null);
+}
+
+/*** ====== UTIL ====== */
+function pct(n,d){return d?Math.round((n/d)*1000)/10:0}
+function by(arr,key){const m=new Map();arr.forEach(r=>{const k=(r[key]??'').toString().trim(); if(!m.has(k)) m.set(k,[]); m.get(k).push(r)});return m;}
+function makeBar(sel,labels,datasets){ if(charts[sel]) charts[sel].destroy(); charts[sel]=new Chart(QS(sel).getContext('2d'),{type:'bar',data:{labels,datasets},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true}},scales:{y:{beginAtZero:true}}}}); }
+
+/*** ====== RENDER ALL ====== */
+function renderAll(){ renderDash(); renderAdmin(); renderAkd(); renderHem(); renderKoko(); renderArkib(); renderPenjagaSeed(); }
+
+/*** DASHBOARD ***/
+function renderDash(){
+const D=VIEW.length?VIEW:RAW;
+const total=D.length, L=D.filter(r=>r.jantina==='L').length, P=total-L;
+const mK=by(D,'kelas'), mT=by(D,'tahun');
+QS('#kpiTotal').textContent=total;
+QS('#kpiKelas').textContent=`${mK.size} kelas`;
+QS('#kpiLP').textContent=`${L} / ${P}`;
+QS('#kpiLPpct').textContent=`${pct(L,total)}% L • ${pct(P,total)}% P`;
+
+const rowsK=[...mK.keys()].sort().map((k,i)=>{const arr=mK.get(k); const l=arr.filter(x=>x.jantina==='L').length; const p=arr.length-l; return {i:i+1,k,l,p,j:arr.length}});
+const tbK=QS('#tblKelas tbody'); tbK.innerHTML=''; rowsK.forEach(r=>tbK.insertAdjacentHTML('beforeend',`<tr><td>${r.i}</td><td>${r.k}</td><td>${r.l}</td><td>${r.p}</td><td>${r.j}</td></tr>`));
+makeBar('#chartKelas', rowsK.map(x=>x.k), [{label:'L',data:rowsK.map(x=>x.l)},{label:'P',data:rowsK.map(x=>x.p)},{label:'Jumlah',data:rowsK.map(x=>x.j)}]);
+
+const rowsT=[...mT.keys()].sort((a,b)=>(a+'').localeCompare(b+'')).map((k,i)=>{const arr=mT.get(k); const l=arr.filter(x=>x.jantina==='L').length; const p=arr.length-l; return {i:i+1,k,l,p,j:arr.length}});
+const tbT=QS('#tblTahun tbody'); tbT.innerHTML=''; rowsT.forEach(r=>tbT.insertAdjacentHTML('beforeend',`<tr><td>${r.i}</td><td>${r.k}</td><td>${r.l}</td><td>${r.p}</td><td>${r.j}</td></tr>`));
+makeBar('#chartTahun', rowsT.map(x=>x.k), [{label:'L',data:rowsT.map(x=>x.l)},{label:'P',data:rowsT.map(x=>x.p)},{label:'Jumlah',data:rowsT.map(x=>x.j)}]);
+}
+
+/*** PENTADBIRAN ***/
+function renderAdmin(){
+const D=VIEW.length?VIEW:RAW;
+// kehadiran purata
+let sum=0,n=0; D.forEach(r=>{for(const c of (META.att||[])){const v=(r[c]??'').toString().replace('%',''); const num=parseFloat(v); if(!isNaN(num)){sum+=num;n++;break;}}});
+QS('#admAvgAtt').textContent= n? Math.round(sum/n)+'%':'—%';
+// bantuan
+const aidCount = D.filter(r=> (META.aid||[]).some(c=> (r[c]||'').toString().match(/ya|yes|1|true/i)) ).length;
+QS('#admAid').textContent=aidCount;
+// yuran
+const feeWarn = D.filter(r=> (META.fee||[]).some(c=> (r[c]||'').toString().match(/tunggak|belum|overdue|arrear/i)) ).length;
+QS('#admFeeWarn').textContent=feeWarn;
+// table
+const tb=QS('#tblAdmin tbody'); tb.innerHTML='';
+D.slice(0,400).forEach((r,i)=>{
+const hadir=(META.att||[]).map(c=>r[c]).find(Boolean)||'';
+const aid = [(META.aid||[])[0],(META.fee||[])[0]].map(c=>r[c]).find(Boolean)||'';
+tb.insertAdjacentHTML('beforeend',`<tr><td>${i+1}</td><td>${r.nama}</td><td>${r.kelas}</td><td>${r.tahun}</td><td>${r.jantina}</td><td>${hadir}</td><td>${aid||''}</td></tr>`);
+});
+}
+
+/*** AKADEMIK ***/
+function renderAkd(){
+const cols=META.akd||[]; QS('#akdHint').style.display=cols.length?'none':'block';
+const D=VIEW.length?VIEW:RAW;
+const tb=QS('#tblAkd tbody'); tb.innerHTML='';
+cols.forEach((c,i)=>tb.insertAdjacentHTML('beforeend',`<tr><td>${i+1}</td><td>${c}</td><td>${((D.find(r=>r[c])||{})[c]||'').toString().slice(0,24)}</td></tr>`));
+
+let A=0,B=0,C=0,Lain=0, passCount=0, excelCount=0, paperCount=0;
+const subjCount={}; // kira terbaik
+D.forEach(r=>{
+cols.forEach(c=>{
+const v=(r[c]??'').toString().trim().toUpperCase(); if(!v) return;
+paperCount++;
+if(/^A|\b9\d\b|100$/.test(v)){A++; excelCount++; subjCount[c]=(subjCount[c]||0)+1;}
+else if(/^B|\b8\d\b/.test(v)){B++; subjCount[c]=(subjCount[c]||0)+1;}
+else if(/^C|\b7\d\b/.test(v)){C++; subjCount[c]=(subjCount[c]||0)+1;}
+else Lain++;
+// lulus kasar: A/B/C atau markah ≥50
+if(/^A|B|C/.test(v) || parseFloat(v)>=50) passCount++;
+});
+});
+const passPct = paperCount? Math.round(passCount/paperCount*100):0;
+const excelPct= paperCount? Math.round(excelCount/paperCount*100):0;
+QS('#akdPass').textContent = passPct+'%';
+QS('#akdExcel').textContent = excelPct+'%';
+const best = Object.entries(subjCount).sort((a,b)=>b[1]-a[1])[0];
+QS('#akdBest').textContent = best? best[0]: '—';
+makeBar('#chartAkd', ['A(≥90)','B(80s)','C(70s)','Lain'], [{label:'Kiraan',data:[A,B,C,Lain]}]);
+}
+
+/*** HEM ***/
+function renderHem(){
+const D=VIEW.length?VIEW:RAW;
+// purata hadir
+let sum=0,n=0; D.forEach(r=>{for(const c of (META.att||[])){const num=parseFloat((r[c]??'').toString().replace('%','')); if(!isNaN(num)){sum+=num;n++;break;}}});
+const avg=n?Math.round(sum/n):0; QS('#hemAvg').textContent=avg+'%'; makeBar('#chartHem',['Purata Kehadiran'],[{label:'% hadir',data:[avg]}]);
+// keluarga unik
+const famCol=(META.family||[])[0]; const fam = famCol? new Set(D.map(r=>r[famCol]).filter(Boolean)).size : 0; QS('#hemFam').textContent=fam;
+// bantuan
+const aidCount = D.filter(r=> (META.aid||[]).some(c=> (r[c]||'').toString().match(/ya|yes|1|true/i)) ).length; QS('#hemAid').textContent=aidCount;
+// SSDM
+const ssdmCount = D.filter(r=> (META.ssdm||[]).some(c=> !!(r[c])) ).length; QS('#hemSSDM').textContent=ssdmCount;
+// table
+const tb=QS('#tblHem tbody'); tb.innerHTML=''; D.slice(0,300).forEach((r,i)=>{
+const hadir=(META.att||[]).map(c=>r[c]).find(Boolean)||'';
+const aid=[(META.aid||[])[0],(META.fee||[])[0]].map(c=>r[c]).find(Boolean)||'';
+tb.insertAdjacentHTML('beforeend',`<tr><td>${i+1}</td><td>${r.nama}</td><td>${r.kelas}</td><td>${hadir}</td><td>${aid||''}</td></tr>`);
+});
+}
+
+/*** KOKURIKULUM ***/
+function renderKoko(){
+const D=VIEW.length?VIEW:RAW;
+const colU=(META.beruniform||[])[0], colS=(META.sukan||[])[0], colK=(META.kelab||[])[0];
+QS('#koUni').textContent= colU? new Set(D.map(r=>r[colU]).filter(Boolean)).size:0;
+QS('#koSukan').textContent= colS? new Set(D.map(r=>r[colS]).filter(Boolean)).size:0;
+QS('#koKelab').textContent= colK? new Set(D.map(r=>r[colK]).filter(Boolean)).size:0;
+const cat=new Map(); [colU,colS,colK].forEach(c=>{ if(!c) return; D.forEach(r=>{const v=(r[c]??'').toString().trim(); if(!v) return; cat.set(v,(cat.get(v)||0)+1);})});
+const labels=[...cat.keys()], data=[...cat.values()]; QS('#kokoHint').style.display=labels.length?'none':'block';
+makeBar('#chartKoko', labels.slice(0,20), [{label:'Bil Ahli',data:data.slice(0,20)}]);
+const tb=QS('#tblKoko tbody'); tb.innerHTML=''; const q=QS('#searchKoko').value.toLowerCase();
+D.filter(r=>!q||(r.nama||'').toLowerCase().includes(q)).slice(0,300).forEach((r,i)=>{
+tb.insertAdjacentHTML('beforeend',`<tr><td>${i+1}</td><td>${r.nama}</td><td>${r.kelas}</td><td>${colU?(r[colU]||''):''}</td><td>${colS?(r[colS]||''):''}</td><td>${colK?(r[colK]||''):''}</td></tr>`);
+});
+}
+QS('#searchKoko').addEventListener('input',renderKoko);
+
+/*** ARKIB ***/
+function renderArkib(){
+const D=RAW, col=META.yearCol; const cur=(new Date()).getFullYear(); const years=[0,1,2,3,4].map(i=>String(cur-i));
+const data=D.filter(r=>{const y=(r[col]??r.tahun??'')+''; return years.some(yy=>y.includes(yy));});
+const tb=QS('#tblArkib tbody'); tb.innerHTML=''; data.slice(0,400).forEach((r,i)=>{
+const y=(r[col]??r.tahun??'')||''; tb.insertAdjacentHTML('beforeend',`<tr><td>${i+1}</td><td>${r.nama}</td><td>${r.kelas}</td><td>${y}</td><td>Arkib auto</td></tr>`);
+});
+}
+
+/*** PENJAGA ***/
+let LAST_CHILD=null;
+function renderPenjagaSeed(){
+const wrap=QS('#penjagaCard'); wrap.innerHTML='<div class="small">Taip nama murid untuk paparan slip.</div>';
+}
+QS('#findStudent').addEventListener('input',e=>{
+const q=e.target.value.toLowerCase(); const found=RAW.find(r=>(r.nama||'').toLowerCase().includes(q)); if(found) showChild(found);
+});
+function showChild(r){
+LAST_CHILD=r;
+const akdCol=(META.akd||[]), attCol=(META.att||[])[0], buCol=(META.beruniform||[])[0], skCol=(META.sukan||[])[0], klCol=(META.kelab||[])[0];
+// Bina slip markah ringkas dari semua kolum akademik
+const rowsAkd = akdCol.slice(0,12).map(c=>`<tr><td>${c.replace(/^markah_|^gred_/i,'').toUpperCase()}</td><td>${r[c]??'-'}</td></tr>`).join('') || '<tr><td colspan=2>Tiada data</td></tr>';
+// Kewangan
+const feeCols=(META.fee||[]); const feeList=feeCols.map(c=>({k:c,v:r[c]})).filter(x=>x.v);
+const fees = feeList.length? feeList.map(x=>`<tr><td>${x.k}</td><td>${x.v}</td></tr>`).join('') : '<tr><td colspan=2>-</td></tr>';
+// SSDM
+const ssdmCols=(META.ssdm||[]); const ssdmList=ssdmCols.map(c=>r[c]).filter(Boolean);
+const ssdmTxt = ssdmList.length? ssdmList.join(' | '):'-';
+QS('#penjagaCard').innerHTML = `
+<div class="card">
+<h3>Butiran</h3>
+<div><strong>${r.nama}</strong></div>
+<div class="small">ID: ${r.id||'-'} • Jantina: ${r.jantina||'-'}</div>
+<div class="small">Kelas: ${r.kelas||'-'} • Tahun: ${r.tahun||'-'}</div>
+<div>Kehadiran: <span class="pill">${attCol? (r[attCol]||'-'):'—'}</span></div>
+<div>Koko: <span class="pill">${(r[buCol]||'-')}</span>, <span class="pill">${(r[skCol]||'-')}</span>, <span class="pill">${(r[klCol]||'-')}</span></div>
+<div>SSDM: <span class="pill ${ssdmList.length?'bad':''}">${ssdmTxt}</span></div>
+</div>
+<div class="card">
+<h3>Slip Keputusan</h3>
+<table class="table"><thead><tr><th>Subjek</th><th>Skor</th></tr></thead><tbody>${rowsAkd}</tbody></table>
+</div>
+<div class="card">
+<h3>Kewangan (Yuran/Sumbangan/Pembelian)</h3>
+<table class="table"><thead><tr><th>Butiran</th><th>Status/Amaun</th></tr></thead><tbody>${fees}</tbody></table>
+</div>
+`;
+}
+QS('#btnPrintChild').onclick=()=>{ if(!LAST_CHILD) return alert('Cari & pilih murid dahulu.'); window.print(); };
+
+/*** EXPORT RINGKASAN ***/
+QS('#btnExport').onclick=()=>{
+if(!RAW.length) return alert('Import data dahulu.');
+const D=VIEW.length?VIEW:RAW; const m=by(D,'kelas');
+const rows=[...m.keys()].sort().map(k=>{const arr=m.get(k),L=arr.filter(r=>r.jantina==='L').length,P=arr.length-L; return {kelas:k, lelaki:L, perempuan:P, jumlah:arr.length};});
+const csv=Papa.unparse(rows); const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='ringkasan_kelas.csv'; a.click();
+};
+/*** PRINT ***/
+QS('#btnPrint').onclick=()=>window.print();
+/*** FILTER EVENTS ***/
+QS('#filterYear').addEventListener('change',()=>{applyFilters();renderAll();});
+QS('#filterClass').addEventListener('change',()=>{applyFilters();renderAll();});
+</script>
+</body>
+</html>
